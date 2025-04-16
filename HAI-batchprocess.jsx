@@ -1,11 +1,10 @@
-// HAI_BatchProcessor.jsx
-// Photoshop JavaScript for batch processing images
-// Compatible with Adobe Photoshop 2025
+// HAI Batch Processory for Photoshop Workflow -- compatible with Photoshop 2025
+// For use in Healing Arts Initiative CLIR Digitization Grant Project @ American Folk Art Museum
+
 #target photoshop
 
-// =========================
-//         MAIN
-// =========================
+// Main Function
+
 function main() {
     // Prompt user to select source folder
     var sourceFolder = Folder.selectDialog("Select the source folder with images to process");
@@ -15,16 +14,16 @@ function main() {
     }
 
     // Define output folders
-    var preservationPath = Folder("~/Pictures/HAI_WorkingFiles/Processed/Preservation").fsName + "/";
-    var accessPath = Folder("~/Pictures/HAI_WorkingFiles/Processed/Access").fsName + "/";
+    var preservationPath = Folder("~/Pictures/HAI_WorkingFiles/Processed/samplePreservation").fsName + "/";
+    var accessPath = Folder("~/Pictures/HAI_WorkingFiles/Processed/sampleAccess").fsName + "/";
 
-    // Create output folders if they don't exist
+    // Create output folders if they don't exist (won't usually be needed)
     createFolder(preservationPath);
     createFolder(accessPath);
 
-    // Get all image files (filtering only usable types)
+    // Get image files
     var fileList = sourceFolder.getFiles(function(f) {
-        return f instanceof File && f.name.match(/\.(jpg|jpeg|tif|tiff|psd)$/i);
+        return f instanceof File && f.name.match(/\.(jpg|jpeg|tif|tiff|psd|cr2|nef|arw|dng)$/i);
     });
 
     if (fileList.length === 0) {
@@ -32,92 +31,87 @@ function main() {
         return;
     }
 
+    // USER INPUT: at beginning of session, set counter=[First object # in folder]
+    // Set starting number for filename counter
     var counter = 86;
     var letter = "a";
     var processedCount = 0;
 
     for (var i = 0; i < fileList.length; i++) {
         var file = fileList[i];
-
+    
         try {
             var doc = app.open(file);
-
-            // === Step 1: Lens Correction ===
-            applyLensCorrection(doc); // Optional: Ensure an action named "LensCorrection" exists
-
-            // === Step 2: Resize to 600ppi, long edge 4500px ===
-            resizeImage(doc, 600, 4500);
-
-            // === Step 3: Save as TIFF ===
+    
+            // Step 1: Resizes TIFF to 4500px along the longest edge
+            resizeImageToLongEdge4500(doc);
+    
+            // Step 2: Saves file as a TIFF 
             var baseName = generateFilename(counter, letter);
             saveAsTiff(doc, preservationPath + baseName + ".tif");
-
-            // === Step 4: Resize to 300ppi for JPEG (duplicate first to preserve TIFF version) ===
+    
+            // Step 3: Creates a JPEG at 300ppi with half the pixels
             var accessDoc = doc.duplicate();
-            resizeImage(accessDoc, 300);
+    
+            var accessWidth = doc.width.as("px") / 2;
+            var accessHeight = doc.height.as("px") / 2;
+    
+            accessDoc.resizeImage(UnitValue(accessWidth, "px"), UnitValue(accessHeight, "px"), 300, ResampleMethod.BICUBIC);
             exportAsJpeg(accessDoc, accessPath + baseName + ".jpg", 7);
             accessDoc.close(SaveOptions.DONOTSAVECHANGES);
-
-            // === Step 5: Close original without saving ===
+    
+            // Step 4: Closes original without saving 
             doc.close(SaveOptions.DONOTSAVECHANGES);
-
-            // Update naming
+    
+            // Step 5: Updates file naming with recto/verso letter labels
             if (letter === "a") {
                 letter = "b";
             } else {
                 letter = "a";
                 counter++;
             }
-
+    
             processedCount++;
-
+    
         } catch (e) {
             alert("Error processing file: " + file.name + "\n" + e.message);
         }
     }
+    
 
     alert("Batch processing complete! Processed " + processedCount + " files.");
 }
 
-// =========================
-//     HELPER FUNCTIONS
-// =========================
 
-// Apply Lens Correction - Optional: assumes user has a custom action saved
-function applyLensCorrection(doc) {
-    try {
-        app.doAction("LensCorrection", "Default"); // You must create this action in Photoshop
-    } catch (e) {
-        alert("Lens correction action not found. Skipping lens correction.\n" + e.message);
-    }
-}
+// Helper Functions
 
-// Resize image with optional long edge size
-function resizeImage(doc, ppi, longEdgeSize) {
-    var width = doc.width.value;
-    var height = doc.height.value;
-    var newWidth = width;
-    var newHeight = height;
+// Resize image so the longest edge is 4500 pixels
+function resizeImageToLongEdge4500(doc) {
+    var targetLongEdge = 4500;
+    var targetResolution = 600;
 
-    if (longEdgeSize) {
-        if (width > height) {
-            var ratio = longEdgeSize / width;
-            newWidth = longEdgeSize;
-            newHeight = Math.round(height * ratio);
-        } else {
-            var ratio = longEdgeSize / height;
-            newHeight = longEdgeSize;
-            newWidth = Math.round(width * ratio);
-        }
+    var width = doc.width.as("px");
+    var height = doc.height.as("px");
+    var newWidth, newHeight;
+
+    if (width > height) {
+        var ratio = targetLongEdge / width;
+        newWidth = targetLongEdge;
+        newHeight = Math.round(height * ratio);
+    } else {
+        var ratio = targetLongEdge / height;
+        newHeight = targetLongEdge;
+        newWidth = Math.round(width * ratio);
     }
 
     doc.resizeImage(
         UnitValue(newWidth, "px"),
         UnitValue(newHeight, "px"),
-        UnitValue(ppi, "ppi"),
-        ResampleMethod.BICUBICSHARPER
+        targetResolution,
+        ResampleMethod.BICUBIC
     );
 }
+
 
 // Save document as TIFF
 function saveAsTiff(doc, filePath) {
@@ -149,8 +143,8 @@ function createFolder(folderPath) {
         folder.create();
     }
 }
-
-// Generate HAI-style filename
+// USER INPUT: change "ArtistName" in string below to last name of artist if desired (can also bulk rename files after saving if multiple artist names in session folder)
+// Generate HAI project filename
 function generateFilename(counter, letter) {
     return "HAI_ArtistName_A0068_" + padNumber(counter, 5) + letter;
 }
@@ -162,7 +156,7 @@ function padNumber(num, size) {
     return s;
 }
 
-// =========================
-//      RUN THE SCRIPT
-// =========================
+
+// Run script!
+
 main();
