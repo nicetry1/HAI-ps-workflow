@@ -21,15 +21,15 @@ function main() {
     var counter = parseInt(userInputId);
 
     // User input prompt for artist name
-    var userInputName = prompt("Enter the last name of the artist responsible for the works in this session for the file names. If multiple artists' works are present in session, enter a generic string (i.e. ArtistName) to be replaced manually in bulk after export.","ArtistName")
+    var userInputName = prompt("Enter the last name of the artist responsible for the works in this session for the file names. If multiple artists' works are present in session, select the generic string ArtistName to be replaced manually in bulk after export.","ArtistName")
     if (userInputName === null) {
         alert("No artist name entered. Exiting. Reopen script to try again.");
         return;
     }
     
     // Define output folders
-    var preservationPath = Folder("~/Pictures/HAI_WorkingFiles/Processed/Preservation").fsName + "/";
-    var accessPath = Folder("~/Pictures/HAI_WorkingFiles/Processed/Access").fsName + "/";
+    var preservationPath = Folder("~/Pictures/HAI_WorkingFiles/Processed/SamplePreservation").fsName + "/";
+    var accessPath = Folder("~/Pictures/HAI_WorkingFiles/Processed/SampleAccess").fsName + "/";
 
     // Create output folders if they don't exist (won't usually be needed)
     createFolder(preservationPath);
@@ -58,7 +58,7 @@ function main() {
             resizeImageToLongEdge4500(doc);
     
             // Step 2: Saves file as a TIFF 
-            var baseName = generateFilename(counter, letter);
+            var baseName = generateFilename(userInputName, counter, letter);
             saveAsTiff(doc, preservationPath + baseName + ".tif");
     
             // Step 3: Creates a JPEG at 300ppi with half the pixels
@@ -155,7 +155,7 @@ function createFolder(folderPath) {
 }
 
 // Generate HAI project filename
-function generateFilename(counter, letter) {
+function generateFilename(userInputName, counter, letter) {
     return "HAI_" + userInputName + "_A0068_" + padNumber(counter, 5) + letter;
 }
 
