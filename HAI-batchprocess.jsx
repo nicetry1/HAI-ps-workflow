@@ -22,7 +22,7 @@ function main() {
 
     // User input prompt for artist name
     var userInputName = prompt("Enter the last name of the artist responsible for the works in this session for the file names. If multiple artists' works are present in session, enter a generic string (i.e. ArtistName) to be replaced manually in bulk after export.","ArtistName")
-    if (userInputName === null || userInputName.trim() === "") {
+    if (userInputName === null) {
         alert("No artist name entered. Exiting. Reopen script to try again.");
         return;
     }
