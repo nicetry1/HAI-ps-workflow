@@ -3,19 +3,33 @@
 
 #target photoshop
 
-// Main Function
-
+// Main
 function main() {
-    // Prompt user to select source folder
-    var sourceFolder = Folder.selectDialog("Select the source folder with images to process");
+    // User input prompt to select source folder
+    var sourceFolder = Folder.selectDialog("Select the source folder with images to process (this should be a subfolder of edited Camera Raw files within your desired RAW session folder in the Pictures>HAI_WorkingFiles>RAW folder on your computer");
     if (!sourceFolder) {
-        alert("No source folder selected. Exiting.");
+        alert("No source folder selected. Exiting. Reopen script to try again.");
         return;
     }
 
+    // User input prompt for starting ID number
+    var userInputId = prompt("Enter the object # for the starting work (up to 5 digits):", "1");
+    if (userInputId === null || !/^\d{1,5}$/.test(userInputId)) {
+        alert("Invalid object number. Please enter a number between 0 and 99999.");
+        return;
+    }
+    var counter = parseInt(userInputId);
+
+    // User input prompt for artist name
+    var userInputName = prompt("Enter the last name of the artist responsible for the works in this session for the file names. If multiple artists' works are present in session, enter a generic string (i.e. ArtistName) to be replaced manually in bulk after export.","ArtistName")
+    if (userInputName === null || userInputName.trim() === "") {
+        alert("No artist name entered. Exiting. Reopen script to try again.");
+        return;
+    }
+    
     // Define output folders
-    var preservationPath = Folder("~/Pictures/HAI_WorkingFiles/Processed/samplePreservation").fsName + "/";
-    var accessPath = Folder("~/Pictures/HAI_WorkingFiles/Processed/sampleAccess").fsName + "/";
+    var preservationPath = Folder("~/Pictures/HAI_WorkingFiles/Processed/Preservation").fsName + "/";
+    var accessPath = Folder("~/Pictures/HAI_WorkingFiles/Processed/Access").fsName + "/";
 
     // Create output folders if they don't exist (won't usually be needed)
     createFolder(preservationPath);
@@ -31,9 +45,6 @@ function main() {
         return;
     }
 
-    // USER INPUT: at beginning of session, set counter=[First object # in folder]
-    // Set starting number for filename counter
-    var counter = 86;
     var letter = "a";
     var processedCount = 0;
 
@@ -83,8 +94,7 @@ function main() {
 }
 
 
-// Helper Functions
-
+// Helpers
 // Resize image so the longest edge is 4500 pixels
 function resizeImageToLongEdge4500(doc) {
     var targetLongEdge = 4500;
@@ -143,10 +153,10 @@ function createFolder(folderPath) {
         folder.create();
     }
 }
-// USER INPUT: change "ArtistName" in string below to last name of artist if desired (can also bulk rename files after saving if multiple artist names in session folder)
+
 // Generate HAI project filename
 function generateFilename(counter, letter) {
-    return "HAI_ArtistName_A0068_" + padNumber(counter, 5) + letter;
+    return "HAI_" + userInputName + "_A0068_" + padNumber(counter, 5) + letter;
 }
 
 // Pad numbers with leading zeros
@@ -157,6 +167,6 @@ function padNumber(num, size) {
 }
 
 
-// Run script!
+// Run script :~)
 
 main();
