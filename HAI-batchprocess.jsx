@@ -28,8 +28,8 @@ function main() {
     }
     
     // Define output folders
-    var preservationPath = Folder("~/Pictures/HAI_WorkingFiles/Processed/SamplePreservation").fsName + "/";
-    var accessPath = Folder("~/Pictures/HAI_WorkingFiles/Processed/SampleAccess").fsName + "/";
+    var preservationPath = Folder("~/Pictures/HAI_WorkingFiles/Processed/Preservation").fsName + "/";
+    var accessPath = Folder("~/Pictures/HAI_WorkingFiles/Processed/Access").fsName + "/";
 
     // Create output folders if they don't exist (won't usually be needed)
     createFolder(preservationPath);
