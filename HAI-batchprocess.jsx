@@ -156,7 +156,7 @@ function createFolder(folderPath) {
 
 // Generate HAI project filename
 function generateFilename(userInputName, counter, letter) {
-    return "HAI_" + userInputName + "_A0068_" + padNumber(counter, 5) + letter;
+    return "HAI_" + userInputName + "_A0068-" + padNumber(counter, 5) + letter;
 }
 
 // Pad numbers with leading zeros
