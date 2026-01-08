@@ -1,5 +1,6 @@
-// HAI Batch Processory for Photoshop Workflow -- compatible with Photoshop 2025
+// HAI Batch Processor for Photoshop Workflow -- compatible with Photoshop 2025/2026
 // For use in Healing Arts Initiative CLIR Digitization Grant Project @ American Folk Art Museum
+// Includes batch chunking to prevent memory overload on large sessions
 
 #target photoshop
 
@@ -26,7 +27,7 @@ function main() {
         alert("No artist name entered. Exiting. Reopen script to try again.");
         return;
     }
-    
+
     // Define output folders
     var preservationPath = Folder("~/Pictures/HAI_WorkingFiles/Processed/Preservation").fsName + "/";
     var accessPath = Folder("~/Pictures/HAI_WorkingFiles/Processed/Access").fsName + "/";
@@ -45,56 +46,120 @@ function main() {
         return;
     }
 
+    // Batch chunking configuration - process files in smaller groups to manage memory
+    var chunkSize = 10; // Number of files to process before clearing memory
+    var totalFiles = fileList.length;
+    var totalChunks = Math.ceil(totalFiles / chunkSize);
+
     var letter = "a";
     var processedCount = 0;
+    var startTime = new Date();
 
-    for (var i = 0; i < fileList.length; i++) {
-        var file = fileList[i];
-    
-        try {
-            var doc = app.open(file);
-    
-            // Step 1: Resizes TIFF to 4500px along the longest edge
-            resizeImageToLongEdge4500(doc);
-    
-            // Step 2: Saves file as a TIFF 
-            var baseName = generateFilename(userInputName, counter, letter);
-            saveAsTiff(doc, preservationPath + baseName + ".tif");
-    
-            // Step 3: Creates a JPEG at 300ppi with half the pixels
-            var accessDoc = doc.duplicate();
-    
-            var accessWidth = doc.width.as("px") / 2;
-            var accessHeight = doc.height.as("px") / 2;
-    
-            accessDoc.resizeImage(UnitValue(accessWidth, "px"), UnitValue(accessHeight, "px"), 300, ResampleMethod.BICUBIC);
-            exportAsJpeg(accessDoc, accessPath + baseName + ".jpg", 7);
-            accessDoc.close(SaveOptions.DONOTSAVECHANGES);
-    
-            // Step 4: Closes original without saving 
-            doc.close(SaveOptions.DONOTSAVECHANGES);
-    
-            // Step 5: Updates file naming with recto/verso letter labels
-            if (letter === "a") {
-                letter = "b";
-            } else {
-                letter = "a";
-                counter++;
+    // Confirm before starting
+    alert("Starting batch processing:\n" +
+          totalFiles + " files in " + totalChunks + " chunk(s) of up to " + chunkSize + " files each.\n\n" +
+          "Memory will be cleared between chunks to prevent overload.");
+
+    // Process files in chunks
+    for (var chunkIndex = 0; chunkIndex < totalChunks; chunkIndex++) {
+        var chunkStart = chunkIndex * chunkSize;
+        var chunkEnd = Math.min(chunkStart + chunkSize, totalFiles);
+
+        // Process each file in the current chunk
+        for (var i = chunkStart; i < chunkEnd; i++) {
+            var file = fileList[i];
+
+            try {
+                var doc = app.open(file);
+
+                // Step 1: Resize to 4500px along the longest edge
+                resizeImageToLongEdge4500(doc);
+
+                // Flatten to reduce memory before saving
+                doc.flatten();
+
+                // Step 2: Save file as a TIFF
+                var baseName = generateFilename(userInputName, counter, letter);
+                saveAsTiff(doc, preservationPath + baseName + ".tif");
+
+                // Step 3: Create a JPEG at 300ppi with half the pixels
+                var accessDoc = doc.duplicate();
+
+                var accessWidth = doc.width.as("px") / 2;
+                var accessHeight = doc.height.as("px") / 2;
+
+                accessDoc.resizeImage(UnitValue(accessWidth, "px"), UnitValue(accessHeight, "px"), 300, ResampleMethod.BICUBIC);
+                exportAsJpeg(accessDoc, accessPath + baseName + ".jpg", 7);
+
+                // Close access doc and release reference
+                accessDoc.close(SaveOptions.DONOTSAVECHANGES);
+                accessDoc = null;
+
+                // Step 4: Close original without saving and release reference
+                doc.close(SaveOptions.DONOTSAVECHANGES);
+                doc = null;
+
+                // Step 5: Update file naming with recto/verso letter labels
+                if (letter === "a") {
+                    letter = "b";
+                } else {
+                    letter = "a";
+                    counter++;
+                }
+
+                processedCount++;
+
+            } catch (e) {
+                alert("Error processing file: " + file.name + "\n" + e.message);
+                // Try to close any open documents on error
+                try {
+                    while (app.documents.length > 0) {
+                        app.activeDocument.close(SaveOptions.DONOTSAVECHANGES);
+                    }
+                } catch (closeErr) {}
             }
-    
-            processedCount++;
-    
-        } catch (e) {
-            alert("Error processing file: " + file.name + "\n" + e.message);
+        }
+
+        // Clear memory between chunks (but not after the last one)
+        if (chunkIndex < totalChunks - 1) {
+            clearMemoryBetweenChunks();
         }
     }
-    
 
-    alert("Batch processing complete! Processed " + processedCount + " files.");
+    // Final stats
+    var elapsed = (new Date() - startTime) / 1000;
+    var mins = Math.floor(elapsed / 60);
+    var secs = Math.round(elapsed % 60);
+
+    alert("Batch processing complete!\n\n" +
+          "Processed " + processedCount + " of " + totalFiles + " files.\n" +
+          "Time elapsed: " + mins + "m " + secs + "s\n\n" +
+          "TIFFs saved to: " + preservationPath + "\n" +
+          "JPEGs saved to: " + accessPath);
 }
 
 
 // Helpers
+
+// Clear Photoshop memory between chunks
+function clearMemoryBetweenChunks() {
+    try {
+        // Close any remaining open documents (safety check)
+        while (app.documents.length > 0) {
+            app.activeDocument.close(SaveOptions.DONOTSAVECHANGES);
+        }
+
+        // Purge all caches - using correct Photoshop DOM syntax
+        app.purge(PurgeTarget.ALLCACHES);
+
+        // Brief pause to let Photoshop release memory
+        $.sleep(500);
+
+    } catch (e) {
+        // Continue silently on cleanup errors
+    }
+}
+
 // Resize image so the longest edge is 4500 pixels
 function resizeImageToLongEdge4500(doc) {
     var targetLongEdge = 4500;
